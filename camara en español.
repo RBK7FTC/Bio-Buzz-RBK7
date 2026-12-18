@@ -1,0 +1,304 @@
+package org.firstinspires.ftc.teamcode;
+
+
+import android.util.Size;
+
+
+import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.util.Range;
+import org.firstinspires.ftc.robotcore.external.hardware.camera.BuiltinCameraDirection;
+import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
+import org.firstinspires.ftc.robotcore.external.hardware.camera.controls.ExposureControl;
+import org.firstinspires.ftc.robotcore.external.hardware.camera.controls.GainControl;
+import org.firstinspires.ftc.vision.VisionPortal;
+import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
+import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
+import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
+import org.firstinspires.ftc.vision.apriltag.AprilTagSingleDetection;
+
+
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+
+
+@TeleOp(name="Etiquetas AprilTag", group = "Concepto")
+public class AprilTags extends LinearOpMode
+{
+
+
+   final double DISTANCIA_DESEADA = 30.0;
+
+
+   final double GANANCIA_VELOCIDAD  =  0.02  ;
+   final double GANANCIA_LATERAL =  0.015 ;
+   final double GANANCIA_GIRO   =  0.01  ;
+
+
+   final double VELOCIDAD_MAXIMA_AUTOMATICA = 0.5;
+   final double DESPLAZAMIENTO_LATERAL_MAXIMO= 0.5;
+   final double GIRO_MAXIMO_AUTOMATICO  = 0.3;
+
+
+   private DcMotor motor_izquierda_adelante = null;
+   private DcMotor motor_derecha_adelante = null;
+   private DcMotor motor_izquierda_atras = null;
+   private DcMotor motor_derecha_atras = null;
+
+
+   private final boolean USAR_YUY2 = true;
+
+
+   private final android.util.Size resolucion_camara = new Size(640,360);
+
+
+   private final boolean USAR_CAMARA_WEB = true;
+   private final int ID_ETIQUETA_DESEADA = 35;
+   private final String NOMBRE_GRUPO_DESEADO = null;
+
+
+   private VisionPortal visionPortal;
+   private AprilTagProcessor aprilTag;
+
+
+   private boolean objetivoEncontrado  = false;
+   private String nombreObjetivo    = "none";
+   private int    idObjetivo      = 0;
+   private double distanciaObjetivo   = 0;
+   private double direccionObjetivo = 0;
+   private double anguloObjetivo     = 0;
+
+
+   @Override public void runOpMode()
+   {
+       double  conducir           = 0;
+       double  avanzar          = 0;
+       double  girar            = 0;
+
+
+       inicirAprilTag();
+
+
+       motor_izquierda_adelante = hardwareMap.get(DcMotor.class, "izquierda_adelante");
+       motor_derecha_adelante = hardwareMap.get(DcMotor.class, "derecha_adelante");
+       motor_izquierda_atras = hardwareMap.get(DcMotor.class, "izquierda_atras");
+       motor_derecha_atras = hardwareMap.get(DcMotor.class, "derecha_atras");
+
+
+       motor_izquierda_adelante.setDirection(DcMotor.Direction.REVERSE);
+       motor_derecha_adelante.setDirection(DcMotor.Direction.REVERSE);
+       motor_izquierda_atras.setDirection(DcMotor.Direction.FORWARD);
+       motor_derecha_atras.setDirection(DcMotor.Direction.FORWARD);
+
+
+       if (USAR_CAMARA_WEB)
+           configurarExposicionManual(6, 250);
+
+
+       telemetry.addData("Vista previa de cámara", "Menú de tres puntos > Transmisión de cámara");
+       telemetry.addData(">", "Presioná START para iniciar el OpMode");
+       telemetry.update();
+       waitForStart();
+
+
+       while (opModeIsActive())
+       {
+           objetivoEncontrado = false;
+
+
+           List<AprilTagDetection> deteccionesActuales = aprilTag.getDetections();
+           for (AprilTagDetection deteccion : deteccionesActuales) {
+
+
+               if (deteccion instanceof AprilTagSingleDetection) {
+                   AprilTagSingleDetection deteccionIndividual = (AprilTagSingleDetection) deteccion;
+
+
+                   if (deteccionIndividual.metadata != null) {
+
+
+                       if ((ID_ETIQUETA_DESEADA < 0) || (deteccionIndividual.id == ID_ETIQUETA_DESEADA)) {
+
+
+                           nombreObjetivo    = deteccionIndividual.metadata.name;
+                           idObjetivo      = deteccionIndividual.id;
+                           distanciaObjetivo   = deteccionIndividual.ftcPose.range;
+                           direccionObjetivo = deteccionIndividual.ftcPose.bearing;
+                           anguloObjetivo     = deteccionIndividual.ftcPose.yaw;
+                           objetivoEncontrado = true;
+                           break;
+                       } else {
+
+
+                           telemetry.addData("Omitida", "El ID %d no es el buscado", deteccionIndividual.id);
+                       }
+                   } else {
+
+
+                       telemetry.addData("Desconocida", "El ID %d no está en TagLibrary", deteccionIndividual.id);
+                   }
+               } else {
+                   AprilTagClusterDetection deteccionGrupo = (AprilTagClusterDetection) deteccion;
+
+
+                   if (NOMBRE_GRUPO_DESEADO == null || deteccionGrupo.metadata.shortName.equals(NOMBRE_GRUPO_DESEADO) ) {
+
+
+                       nombreObjetivo    = deteccionGrupo.metadata.shortName;
+                       idObjetivo      = -1;
+                       distanciaObjetivo   = deteccionGrupo.ftcPose.range;
+                       direccionObjetivo = deteccionGrupo.ftcPose.bearing;
+                       anguloObjetivo     = deteccionGrupo.ftcPose.yaw;
+                       objetivoEncontrado = true;
+                       break;
+                   }
+               }
+           }
+
+
+           if (objetivoEncontrado) {
+               telemetry.addData("\n>","Usá el joystick izquierdo para dirigir el robot hacia el objetivo.\n");
+               telemetry.addData("Encontrado", "ID %d (%s)", idObjetivo, nombreObjetivo);
+               telemetry.addData("Distancia",  "%5.1f pulgadas", distanciaObjetivo);
+               telemetry.addData("Dirección","%3.0f grados", direccionObjetivo);
+               telemetry.addData("Ángulo de giro","%3.0f grados", anguloObjetivo);
+           } else {
+               telemetry.addData("\n>","Usá el joystick para buscar AprilTags.\n");
+           }
+
+
+           if (gamepad1.left_bumper && objetivoEncontrado) {
+
+
+               double  errorDistancia      = distanciaObjetivo - DISTANCIA_DESEADA;
+               double  errorOrientacion    = direccionObjetivo;
+               double  errorAngulo        = anguloObjetivo;
+
+
+               conducir  = Range.clip(errorDistancia * GANANCIA_VELOCIDAD, -VELOCIDAD_MAXIMA_AUTOMATICA, VELOCIDAD_MAXIMA_AUTOMATICA);
+               girar   = Range.clip(errorOrientacion * GANANCIA_GIRO, -GIRO_MAXIMO_AUTOMATICO, GIRO_MAXIMO_AUTOMATICO) ;
+               avanzar = Range.clip(-errorAngulo * GANANCIA_LATERAL, -DESPLAZAMIENTO_LATERAL_MAXIMO, DESPLAZAMIENTO_LATERAL_MAXIMO);
+
+
+               telemetry.addData("Automático","conducir %5.2f, desplazamiento lateral %5.2f, girar %5.2f", conducir, avanzar, girar);
+           } else {
+
+
+               conducir  = -gamepad1.left_stick_y  / 2.0;
+               avanzar = -gamepad1.left_stick_x  / 2.0;
+               girar   = -gamepad1.right_stick_x / 3.0;
+               telemetry.addData("Manual","conducir %5.2f, desplazamiento lateral %5.2f, girar %5.2f", conducir, avanzar, girar);
+           }
+           telemetry.update();
+
+
+           moverRobot(conducir, avanzar, girar);
+           sleep(10);
+       }
+   }
+
+
+   public void moverRobot(double avance, double desplazamientoLateral, double giro) {
+
+
+       double potenciaDelanteraIzquierda    =  avance - desplazamientoLateral - giro;
+       double potenciaDelanteraDerecha   =  avance + desplazamientoLateral + giro;
+       double potenciaTraseraIzquierda     =  avance + desplazamientoLateral - giro;
+       double potenciaTraseraDerecha    =  avance - desplazamientoLateral + giro;
+
+
+       double maximo = Math.max(Math.abs(potenciaDelanteraIzquierda), Math.abs(potenciaDelanteraDerecha));
+       maximo = Math.max(maximo, Math.abs(potenciaTraseraIzquierda));
+       maximo = Math.max(maximo, Math.abs(potenciaTraseraDerecha));
+
+
+       if (maximo > 1.0) {
+           potenciaDelanteraIzquierda /= maximo;
+           potenciaDelanteraDerecha /= maximo;
+           potenciaTraseraIzquierda /= maximo;
+           potenciaTraseraDerecha /= maximo;
+       }
+
+
+       motor_izquierda_adelante.setPower(potenciaDelanteraIzquierda);
+       motor_derecha_adelante.setPower(potenciaDelanteraDerecha);
+       motor_izquierda_atras.setPower(potenciaTraseraIzquierda);
+       motor_derecha_atras.setPower(potenciaTraseraDerecha);
+   }
+
+
+   private void inicirAprilTag() {
+
+
+       aprilTag = new AprilTagProcessor.Builder().build();
+
+
+       aprilTag.setDecimation(2);
+
+
+       if (USAR_CAMARA_WEB) {
+
+
+           VisionPortal.Builder constructorPortal = new VisionPortal.Builder()
+                   .setCamera(hardwareMap.get(WebcamName.class, "Webcam_1"));
+           if(!USAR_YUY2){
+               constructorPortal.setStreamFormat(VisionPortal.StreamFormat.MJPEG);
+           }
+           constructorPortal.setCameraResolution(resolucion_camara  );
+
+
+           visionPortal = constructorPortal.addProcessor(aprilTag).build();
+
+
+       } else {
+           visionPortal = new VisionPortal.Builder()
+                   .setCamera(BuiltinCameraDirection.BACK)
+                   .addProcessor(aprilTag)
+                   .build();
+       }
+   }
+
+
+   private void    configurarExposicionManual(int exposicionMs, int ganancia) {
+
+
+       if (visionPortal == null) {
+           return;
+       }
+
+
+       if (visionPortal.getCameraState() != VisionPortal.CameraState.STREAMING) {
+           telemetry.addData("Cámara", "Esperando...");
+           telemetry.update();
+           while (!isStopRequested() && (visionPortal.getCameraState() != VisionPortal.CameraState.STREAMING)) {
+               sleep(20);
+           }
+           telemetry.addData("Cámara", "Lista");
+           telemetry.update();
+       }
+
+
+       if (!isStopRequested())
+       {
+           ExposureControl controlExposicion = visionPortal.getCameraControl(ExposureControl.class);
+           if (controlExposicion.getMode() != ExposureControl.Mode.Manual) {
+               controlExposicion.setMode(ExposureControl.Mode.Manual);
+               sleep(50);
+           }
+           controlExposicion.setExposure((long)exposicionMs, TimeUnit.MILLISECONDS);
+           sleep(20);
+           GainControl controlGanancia = visionPortal.getCameraControl(GainControl.class);
+           controlGanancia.setGain(ganancia);
+           sleep(20);
+       }
+   }
+}
+
+
+
+
+
+
+
+
