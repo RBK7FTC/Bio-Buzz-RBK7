@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.pedro;
 
+import com.pedropathing.algorithm.Algorithm;
+import com.pedropathing.algorithm.Foresight;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.revhub.drivetrains.Mecanum;
 import com.pedropathing.revhub.localizers.PinpointLocalizer;
@@ -16,6 +18,8 @@ import org.firstinspires.ftc.teamcode.pedro.procedures.ThreeWheelIMUTuner;
 import org.firstinspires.ftc.teamcode.pedro.procedures.Tests;
 import org.firstinspires.ftc.teamcode.pedro.procedures.ThreeWheelTuner;
 
+import java.util.function.Supplier;
+
 public class Tuning {
     // Tuners go here
     public static Follower create(HardwareMap h) {
@@ -27,7 +31,10 @@ public class Tuning {
 
     @Tuner
     public static Procedure tests() {
-        return new Tests(hardwareMap -> new Mecanum(hardwareMap, Constants.drivetrainConfig), (hardwareMap) -> new ThreeWheelLocalizer(hardwareMap, Constants.localizerConfig3Wheel), null);
+        return new Tests(
+                hardwareMap -> new Mecanum(hardwareMap, Constants.drivetrainConfig),
+                (hardwareMap) -> new ThreeWheelIMULocalizer(hardwareMap, Constants.localizerConfig),
+                () -> new Foresight(Constants.foresightConfig));
     }
 
     @Tuner
@@ -44,7 +51,7 @@ public class Tuning {
     @Tuner
     public static Procedure foresightTuner() {
         return new ForesightTuner(
-                (hardwareMap) -> new ThreeWheelLocalizer(hardwareMap, Constants.localizerConfig3Wheel),
+                (hardwareMap) -> new ThreeWheelIMULocalizer(hardwareMap, Constants.localizerConfig),
                 (hardwareMap) -> new Mecanum(hardwareMap, Constants.drivetrainConfig));
     }
     @Tuner
