@@ -17,8 +17,10 @@ public class SeguidorTorreta extends OpMode {
     private Follower follower;
     private Servo ServoTorreta;
 
-    private final double targetX = 70.75;
-    private final double targetY = 70.75;
+    private final double distanciaCentroServoTorreta = 7.08661;
+
+    private final double targetX = 32;
+    private final double targetY = 40;
 
     private final double minAngle = Math.toRadians(225);
     private final double maxAngle = Math.toRadians(-45);
@@ -37,32 +39,38 @@ public class SeguidorTorreta extends OpMode {
 
         follower.manual(
                 -gamepad1.left_stick_y,
-                gamepad1.left_stick_x,
+                -gamepad1.left_stick_x,
                 gamepad1.right_stick_x
         );
 
         follower.update();
 
         Pose robotPose = follower.pose();
-        telemetry.addData("Heading",robotPose.heading());
+        telemetry.addData("Heading",Math.toDegrees(robotPose.heading()));
 
-        double dx = targetX - robotPose.x();
-        double dy = targetY - robotPose.y();
+        double dxTorretaCentro = Math.cos(robotPose.heading())*distanciaCentroServoTorreta;
+        double dyTorretaCentro = Math.sin(robotPose.heading())*distanciaCentroServoTorreta;
+
+        double dx = targetX - robotPose.x() - dxTorretaCentro;
+        double dy = targetY - robotPose.y() - dyTorretaCentro;
+
+        telemetry.addData("dxTorretaCentro: ",dxTorretaCentro);
+        telemetry.addData("dyTorretaCentro: ", dyTorretaCentro);
 
         double targetAngle = Math.atan2(dy, dx);
 
-        telemetry.addData("Fase 1: ", targetAngle);
+        telemetry.addData("Fase 1: ", Math.toDegrees(targetAngle));
 
         double turretAngle = targetAngle - robotPose.heading();
 
-        telemetry.addData("Fase 2: ", targetAngle);
+        telemetry.addData("Fase 2: ", Math.toDegrees(turretAngle));
 
         turretAngle = Math.atan2(
                 Math.sin(turretAngle),
                 Math.cos(turretAngle)
-        );
+        ) + Math.PI/2 ;
               
-        telemetry.addData("Fase 3: ", turretAngle);
+        telemetry.addData("Fase 3: ", Math.toDegrees(turretAngle));
 
         double servoPosition = (turretAngle - minAngle)
                 / (maxAngle - minAngle);
@@ -75,8 +83,6 @@ public class SeguidorTorreta extends OpMode {
 
         telemetry.addData("X: ", robotPose.x());
         telemetry.addData("Y: ", robotPose.y());
-        telemetry.addData("Angulo: ", Math.toDegrees(turretAngle));
-        telemetry.addData("Servo: ", servoPosition);
 
         telemetry.update();
     }
