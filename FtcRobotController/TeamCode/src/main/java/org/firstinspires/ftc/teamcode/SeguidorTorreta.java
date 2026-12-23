@@ -20,11 +20,9 @@ public class SeguidorTorreta extends OpMode {
     private final double targetX = 70.75;
     private final double targetY = 70.75;
 
-    private final double minAngle = Math.toRadians(0);
-    private final double maxAngle = Math.toRadians(270);
-    private double radianesCampoARadianesRobot(double radianesCampo){
-        return radianesCampo - Math.toRadians(45);
-    }
+    private final double minAngle = Math.toRadians(225);
+    private final double maxAngle = Math.toRadians(-45);
+
     @Override
     public void init() {
         follower = Constants.create(hardwareMap);
@@ -71,11 +69,9 @@ public class SeguidorTorreta extends OpMode {
 
         telemetry.addData("Fase 4: ", servoPosition);
 
-        servoPosition = Range.clip(servoPosition, 0.0, 1.0);
-
-        telemetry.addData("Fase 5: ", servoPosition);
-
-        ServoTorreta.setPosition(radianesCampoARadianesRobot(servoPosition));
+        if(servoPosition>=0 && servoPosition<=1){
+            ServoTorreta.setPosition(servoPosition);
+        }
 
         telemetry.addData("X: ", robotPose.x());
         telemetry.addData("Y: ", robotPose.y());
