@@ -20,31 +20,31 @@ import org.firstinspires.ftc.teamcode.pedro.Constants;
 public class SeguidorTorretaServo extends OpMode {
 
     private Follower follower;
+
     private DcMotor motorTorreta;
 
-
-    private final double distanciaCentroServoTorreta = 2.8;
-
-    private static final double ticksPorVuelta = 28.0 * 4;
+    private final double distanciaCentroServoTorreta = 0.0;
 
     public static double power = 0;
-    public static double targetTicks = 0;
+
     public static double currentTicks = 0;
 
-    public static double offSetX = 0;
-
-    public static double offSetY = 0;
-
-
-
-
     public static double targetX = 32;
+
     public static double targetY = 40;
 
-    private final double minAngle = Math.toRadians(225);
-    private final double maxAngle = Math.toRadians(-45);
+    private final double CARTRIDGE_REDUCTION_3_1 = 84.0/29.0;
 
-    private final double reduccionTotal = 2.896551724137931 * 5.230769230769231;
+
+    private final double CARTRIDGE_REDUCTION_4_1 = 76.0/21.0;
+
+
+    private final double CARTRIDGE_REDUCTION_5_1 = 68.0/13.0;
+
+
+    private final double reduccionTotal = CARTRIDGE_REDUCTION_4_1 * CARTRIDGE_REDUCTION_5_1;
+
+    private final double ticksPorVuelta = 28.0 * reduccionTotal;
 
     private Telemetry dashboardTelemetry;
 
@@ -90,7 +90,6 @@ public class SeguidorTorretaServo extends OpMode {
         motorTorreta.setMode(DcMotor.RunMode.RUN_TO_POSITION);
         motorTorreta.setPower(1);
 
-
         follower.setPose(new Pose(32, 8, Math.toRadians(90)));
 
         FtcDashboard dashboard = FtcDashboard.getInstance();
@@ -101,14 +100,6 @@ public class SeguidorTorretaServo extends OpMode {
 
     @Override
     public void loop() {
-
-        dashboardTelemetry.addData("angulo objetivo", targetTicks);
-        dashboardTelemetry.addData("angulo actual", currentTicks);
-        dashboardTelemetry.addData("power",power );
-
-
-
-
         follower.manual(
                 -gamepad1.left_stick_y,
                 -gamepad1.left_stick_x,
@@ -118,86 +109,66 @@ public class SeguidorTorretaServo extends OpMode {
         follower.update();
 
         Pose robotPose = follower.pose();
-        telemetry.addData("Heading",Math.toDegrees(robotPose.heading()));
 
-
-
+        dashboardTelemetry.addData("X: ", robotPose.x());
+        dashboardTelemetry.addData("Y: ", robotPose.y());
+        dashboardTelemetry.addData("Heading",Math.toDegrees(robotPose.heading()));
 
         double dxTorretaCentro = Math.cos(robotPose.heading())*distanciaCentroServoTorreta;
         double dyTorretaCentro = Math.sin(robotPose.heading())*distanciaCentroServoTorreta;
 
+        dashboardTelemetry.addData("dxTorretaCentro: ", dxTorretaCentro);
+        dashboardTelemetry.addData("dyTorretaCentro: ", dyTorretaCentro);
+
         double dx = targetX - robotPose.x() - dxTorretaCentro;
         double dy = targetY - robotPose.y() - dyTorretaCentro;
 
-        telemetry.addData("dxTorretaCentro: ",dxTorretaCentro);
-        telemetry.addData("dyTorretaCentro: ", dyTorretaCentro);
+        double robotAngle = Math.atan2(dy, dx);
 
-        double targetAngle = Math.atan2(dy, dx);
+        dashboardTelemetry.addData("robotAngle: ", Math.toDegrees(robotAngle));
 
-        telemetry.addData("targetAngle 1: ", Math.toDegrees(targetAngle));
+        double turretAngle = robotAngle - robotPose.heading();
 
-        targetTicks = targetAngle - robotPose.heading();
+        dashboardTelemetry.addData("turretAngle: ", Math.toDegrees(turretAngle));
 
-        telemetry.addData("targetTicks 2: ", Math.toDegrees(targetTicks));
+        turretAngle = Math.atan2(
+                Math.sin(turretAngle),
+                Math.cos(turretAngle)
+        );
 
-        targetTicks = Math.atan2(
-                Math.sin(targetTicks),
-                Math.cos(targetTicks)
-        ) /*+ Math.PI/2*/ ;
-              
-        telemetry.addData("fixed targetTicks: ", Math.toDegrees(targetTicks));
+        dashboardTelemetry.addData("turretAngle [-PI;PI]: ", Math.toDegrees(turretAngle));
 
-        targetTicks = (Math.round(14*(targetTicks/Math.PI+1)))*4;
-        int ticks = (int) targetTicks;
-        motorTorreta.setTargetPosition(ticks);
-        
-
-//mapea un angulo en radeanes de -PI a PI de 0 a 1
-
-       /* double servoPosition = (targetTicks - minAngle)
-                / (maxAngle - minAngle);
-
-        telemetry.addData("Fase 4: ", servoPosition);
-        if(servoPosition>=0 && servoPosition<=1){
-            ServoTorreta.setPosition(servoPosition);
+        if(turretAngle<0){
+            turretAngle += 2*Math.PI;
         }
-*/
 
+        dashboardTelemetry.addData("turretAngle [0;2PI]: ", Math.toDegrees(turretAngle));
 
-        telemetry.addData("X: ", robotPose.x());
-        telemetry.addData("Y: ", robotPose.y());
+        int targetTicks = (int) Math.round(turretAngle*ticksPorVuelta/(2*Math.PI));
+        motorTorreta.setTargetPosition(targetTicks);
+        motorTorreta.setMode(DcMotor.RunMode.RUN_TO_POSITION);
+        
+        dashboardTelemetry.addData("targetTicks: ", targetTicks);
+        currentTicks = motorTorreta.getCurrentPosition();
+        dashboardTelemetry.addData("currentTicks", currentTicks);
+        power = motorTorreta.getPower();
+        dashboardTelemetry.addData("power",power );
 
-        telemetry.update();
-
+        dashboardTelemetry.update();
 
         robotPacket = new TelemetryPacket();
         robotPacket.fieldOverlay()
                     .drawImage("/images/Field.png", 0,0,144,144);
 
-        /*
-                    .setTranslation(robotPose.x() - 70.75, robotPose.y() - 70.75)
-                    .setFill("blue")
-                    .setRotation(0)
-                    .fillRect(offSetX-9, offSetY-9, 18, 18)
-                    .setFill("red")
-                    .fillCircle(dxTorretaCentro,
-                            dyTorretaCentro ,
-                            2)
-                    .setFill("green")
-                    .setTranslation(0,0)
-                    .fillCircle(0 , 72, 5);
-*/
+        drawCircle(0,141, new Rotacion(0,0,0), 5, "green");
+        //drawRectangle(robotPose.x(), robotPose.y(), new Rotacion(0, 0, Math.PI/2),18,18,"blue" );
+        FtcDashboard dashboard = FtcDashboard.getInstance();
 
-            drawCircle(0,141, new Rotacion(0,0,0), 5, "green");
-            //drawRectangle(robotPose.x(), robotPose.y(), new Rotacion(0, 0, Math.PI/2),18,18,"blue" );
-            FtcDashboard dashboard = FtcDashboard.getInstance();
+        dashboard.sendTelemetryPacket(robotPacket);
 
-            dashboard.sendTelemetryPacket(robotPacket);
-            //dashboard.sendTelemetryPacket(turretPacket);
+        robotPacket.fieldOverlay().setRotation(-Math.PI/2);
 
-            robotPacket.fieldOverlay().setRotation(-Math.PI/2);
-
-            dashboardTelemetry.update();
+        dashboardTelemetry.update();
 
     }
 }
