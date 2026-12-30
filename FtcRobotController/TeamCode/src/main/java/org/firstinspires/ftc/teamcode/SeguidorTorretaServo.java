@@ -144,10 +144,19 @@ public class SeguidorTorretaServo extends OpMode {
 
         dashboardTelemetry.addData("turretAngle [0;2PI]: ", Math.toDegrees(turretAngle));
 
+        //Calculate target ticks
         int targetTicks = (int) Math.round(turretAngle*ticksPorVuelta/(2*Math.PI));
+
+        //Fix rotation positive direction
+        targetTicks = Math.abs(targetTicks-(int)(Math.round(ticksPorVuelta)));
+
+        //Shift revolution start
+
+
+        //Set motor target position
         motorTorreta.setTargetPosition(targetTicks);
         motorTorreta.setMode(DcMotor.RunMode.RUN_TO_POSITION);
-        
+
         dashboardTelemetry.addData("targetTicks: ", targetTicks);
         currentTicks = motorTorreta.getCurrentPosition();
         dashboardTelemetry.addData("currentTicks", currentTicks);
