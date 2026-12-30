@@ -29,6 +29,8 @@ public class SeguidorTorretaServo extends OpMode {
 
     public static double currentTicks = 0;
 
+
+
     public static double targetX = 32;
 
     public static double targetY = 40;
@@ -127,7 +129,7 @@ public class SeguidorTorretaServo extends OpMode {
 
         dashboardTelemetry.addData("robotAngle: ", Math.toDegrees(robotAngle));
 
-        double turretAngle = robotAngle - robotPose.heading();
+        double turretAngle = robotAngle - robotPose.heading() - Math.PI/2;
 
         dashboardTelemetry.addData("turretAngle: ", Math.toDegrees(turretAngle));
 
@@ -147,11 +149,19 @@ public class SeguidorTorretaServo extends OpMode {
         //Calculate target ticks
         int targetTicks = (int) Math.round(turretAngle*ticksPorVuelta/(2*Math.PI));
 
+     //   int limite = (int) Math.round(ticksPorVuelta / 4.0);
+
+       // targetTicks = Math.max(-limite, Math.min(limite, targetTicks));
+
         //Fix rotation positive direction
         targetTicks = Math.abs(targetTicks-(int)(Math.round(ticksPorVuelta)));
 
+
+
+
         //Shift revolution start
 
+        targetTicks = targetTicks - (int) ticksPorVuelta/2;
 
         //Set motor target position
         motorTorreta.setTargetPosition(targetTicks);
