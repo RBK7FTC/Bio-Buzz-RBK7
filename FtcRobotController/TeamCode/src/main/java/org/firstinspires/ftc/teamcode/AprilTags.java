@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode;
 
 import android.util.Size;
 
+import com.acmerobotics.dashboard.FtcDashboard;
 import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
@@ -16,6 +17,8 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
 import org.firstinspires.ftc.vision.apriltag.AprilTagSingleDetection;
+import org.openftc.easyopencv.OpenCvCameraFactory;
+import org.openftc.easyopencv.OpenCvWebcam;
 
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -43,11 +46,11 @@ public class AprilTags extends LinearOpMode
     private DcMotor motor_izquierda_atras = null;   //  Used to control the left back drive wheel
     private DcMotor motor_derecha_atras = null;  //  Used to control the right back drive wheel
 
-    private final boolean USE_YUY2 = true;
+    private final boolean USE_YUY2 = false;
 
     private final android.util.Size resolucion_camara = new Size(640,480);
 
-    private final boolean USE_WEBCAM = false;  // Set true to use a webcam, or false for a phone camera
+    private final boolean USE_WEBCAM = true;  // Set true to use a webcam, or false for a phone camera
     private final int DESIRED_TAG_ID = 35;    // The tag you want to approach, or set to -1 for ANY tag.
     private final String DESIRED_CLUSTER_NAME = null; // The cluster name you want to approach, or set null for ANY cluster.
 
@@ -63,6 +66,11 @@ public class AprilTags extends LinearOpMode
 
     @Override public void runOpMode()
     {
+
+        int cameraMonitorViewId = hardwareMap.appContext.getResources().getIdentifier("cameraMonitorViewId", "id", hardwareMap.appContext.getPackageName());
+        OpenCvWebcam camera = OpenCvCameraFactory.getInstance().createWebcam(hardwareMap.get(WebcamName.class, "Webcam"), cameraMonitorViewId);
+        FtcDashboard.getInstance().startCameraStream(camera, 0);
+
         double  conducir           = 0;        // Desired forward power/speed (-1 to +1)
         double  avanzar          = 0;        // Desired strafe power/speed (-1 to +1)
         double  girar            = 0;        // Desired turning power/speed (-1 to +1)
@@ -219,7 +227,13 @@ public class AprilTags extends LinearOpMode
      */
     private void initAprilTag() {
         // Create the AprilTag processor by using a builder.
-        aprilTag = new AprilTagProcessor.Builder().build();
+        aprilTag = new AprilTagProcessor.Builder().setLensIntrinsics(
+                        622.001,
+                        622.001,
+                        319.803,
+                        241.251
+                )
+                .build();
 
         // Adjust Image Decimation to trade-off detection-range for detection-rate.
         // e.g. Some typical detection data using a Logitech C920 WebCam
